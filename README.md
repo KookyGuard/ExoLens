@@ -1,55 +1,71 @@
 # 🔭 ExoLens
 ### Physics-Based Gravitational Microlensing Simulator and Exoplanet Detection Framework
 
-ExoLens is an independent Python-based computational astrophysics project developed to simulate gravitational microlensing events and investigate planetary signatures in microlensing light curves.
+ExoLens is a Python-based computational astrophysics project that simulates gravitational microlensing events and investigates planetary signatures in microlensing light curves.
 
-The project implements point-lens and binary-lens models from their underlying physical equations, including polynomial-based image solving, Jacobian magnification, finite-source integration, caustic analysis, planetary anomaly detection and parameter recovery.
+The project implements point-mass and binary-lens models, gravitational lens equations, image solving, magnification calculations, finite-source modelling, anomaly detection and planetary parameter recovery.
 
-Independent numerical implementations are validated against **MulensModel**, providing a reference for evaluating the accuracy of the simulated results.
+It combines independent physics-based implementations with numerical validation using [MulensModel](https://github.com/rpoleski/MulensModel).
 
 ---
 
-## 1. Scientific Background
+## 1. Project Overview
 
-Gravitational microlensing occurs when a foreground object passes close to the line of sight between an observer and a distant source star. Its gravitational field bends the incoming light, producing an observable magnification.
+Gravitational microlensing occurs when a foreground object (the lens) passes close to the line of sight between an observer and a distant source star.
 
-A planetary companion can introduce additional perturbations into the microlensing light curve. By analysing these deviations, it is possible to investigate the properties of planets orbiting distant stars.
+The gravitational field of the lens bends the light from the source, producing an observable magnification.
 
-ExoLens explores this process through analytical modelling, numerical computation and parameter estimation.
+When the lens system contains a planet, the planet can introduce deviations in the otherwise smooth microlensing light curve. These deviations provide a way to investigate and detect exoplanets.
 
-## 2. Physics and Mathematical Modelling
+ExoLens explores this phenomenon through numerical simulation and parameter estimation.
+
+## 2. Scientific and Mathematical Framework
 
 ### 2.1 Einstein Radius
 
-The angular Einstein radius is:
+The angular Einstein radius is given by:
 
 \[
 \theta_E = \sqrt{\frac{4GM}{c^2}
 \frac{D_S-D_L}{D_LD_S}}
 \]
 
-It establishes the characteristic angular scale of gravitational lensing.
+where:
 
-### 2.2 Point-Lens Model
+- \(G\): Gravitational constant
+- \(M\): Lens mass
+- \(c\): Speed of light
+- \(D_L\): Observer-to-lens distance
+- \(D_S\): Observer-to-source distance
 
-For a point source and a single point-mass lens:
+### 2.2 Point-Lens Magnification
+
+For a point source and a single point-mass lens, the magnification is:
 
 \[
 A(u)=\frac{u^2+2}{u\sqrt{u^2+4}}
 \]
 
-The source trajectory is:
+where \(u\) represents the angular source-lens separation in units of the Einstein radius.
+
+The source trajectory is parameterised by:
 
 \[
 u(t)=\sqrt{u_0^2+
 \left(\frac{t-t_0}{t_E}\right)^2}
 \]
 
-The model is used to generate the baseline microlensing light curve.
+where:
 
-### 2.3 Binary-Lens Model
+- \(u_0\): Minimum impact parameter
+- \(t_0\): Time of closest approach
+- \(t_E\): Einstein crossing time
 
-The binary-lens equation is implemented in the complex plane:
+### 2.3 Binary-Lens Equation
+
+For a binary lens system, the gravitational influence of both masses must be considered.
+
+ExoLens implements the complex binary-lens equation:
 
 \[
 \zeta=z-
@@ -58,165 +74,111 @@ The binary-lens equation is implemented in the complex plane:
 \frac{m_2}{\bar z-\bar z_2}
 \]
 
-where the two lens masses contribute to the deflection of light.
+where:
 
-The Jacobian determinant is:
+- \(z\): Image position
+- \(\zeta\): Source position
+- \(m_1,m_2\): Normalised lens masses
+- \(z_1,z_2\): Lens positions
 
-\[
-J(z)=1-\left|
-\frac{m_1}{(\bar z-\bar z_1)^2}
-+
-\frac{m_2}{(\bar z-\bar z_2)^2}
-\right|^2
-\]
-
-The magnification of an individual image is:
+The corresponding Jacobian is used to calculate the magnification of individual images:
 
 \[
 \mu_i=\frac{1}{|J(z_i)|}
 \]
 
-The total magnification is obtained by summing the absolute magnifications of all physical images.
+The total magnification is obtained by summing the absolute magnifications of the individual images.
 
-### 2.4 Polynomial-Based Image Solving
+### 2.4 Planetary Mass Ratio
 
-Rather than relying exclusively on numerical root searches, ExoLens implements a polynomial formulation of the binary-lens equation.
-
-The procedure involves:
-
-1. Constructing polynomial expressions from the binary-lens equation.
-2. Combining the expressions to eliminate the complex conjugate dependence.
-3. Extracting candidate image positions using polynomial root solving.
-4. Filtering non-finite and physically inconsistent candidates using the original lens equation.
-5. Calculating the magnification of the accepted images through the Jacobian.
-
-Depending on the source position, the binary-lens system produces three or five physical images.
-
-### 2.5 Finite-Source Modelling
-
-A real source star has a finite angular radius. Consequently, its observed magnification is determined by the contribution of different regions across its surface.
-
-ExoLens implements finite-source magnification through numerical integration over the source disk.
-
-Using polar coordinates:
+The planetary mass ratio is:
 
 \[
-A_{\mathrm{FS}}=
-\frac{1}{\pi\rho^2}
-\int_0^\rho\int_0^{2\pi}
-A(\zeta+r e^{i\theta})\,r\,d\theta\,dr
+q=\frac{M_p}{M_h}
 \]
 
-where \(\rho\) is the source radius in Einstein-radius units.
+where \(M_p\) is the planet mass and \(M_h\) is the host-star mass.
 
-Two numerical approaches are explored:
+The binary-lens model uses the mass ratio and projected separation to investigate planetary perturbations.
 
-- Numerical evaluation over a discretised source region.
-- Adaptive integration using `scipy.integrate.dblquad`.
+### 2.5 Finite-Source Effects
 
-The adaptive method also returns an estimated integration error.
+Unlike the point-source approximation, an extended source has a finite angular size.
 
-### 2.6 Critical Curves and Caustics
+Its observed magnification depends on the magnification distribution across the stellar surface.
 
-The critical curves are obtained from the condition:
-
-\[
-J(z)=0
-\]
-
-Mapping these curves through the binary-lens equation produces caustics in the source plane.
-
-The notebooks visualise critical curves, caustic structures, source positions and finite-source boundaries to investigate the relationship between lens geometry and magnification.
+ExoLens investigates finite-source effects through numerical modelling.
 
 ---
 
-## 3. Computational Architecture
+## 3. Computational Implementation
 
-The project contains four main Python modules.
+The project is organised into four primary scientific modules.
 
 | Module | Functionality |
 |---|---|
 | `physics.py` | Physical constants, Einstein radius and planetary mass ratio |
-| `microlensing.py` | Point-lens and binary-lens calculations, trajectories, Jacobian and image magnification |
-| `detection.py` | Residual calculation, standardised residuals and planetary anomaly detection |
-| `parameter_recovery.py` | Numerical optimisation and binary-lens parameter recovery |
+| `microlensing.py` | Point-lens magnification, trajectories, binary-lens equation, Jacobian and image magnification |
+| `detection.py` | Residual calculation, standardised residuals and anomaly detection |
+| `parameter_recovery.py` | Numerical recovery of binary-lens parameters |
 
-The Jupyter notebooks contain the extended mathematical development, numerical experiments and validation studies.
+The implementation combines numerical calculations using NumPy and SciPy with scientific visualisation using Matplotlib.
 
-## 4. Exoplanet Detection and Parameter Recovery
+## 4. Interactive Application
 
-ExoLens investigates planetary perturbations through synthetic microlensing light curves.
+ExoLens includes an interactive Streamlit application.
 
-The detection workflow includes:
+The application allows users to define a planetary system using parameters such as:
 
-- Single-lens baseline modelling.
-- Binary-lens light-curve generation.
-- Residual calculation.
-- Standardised residual analysis.
-- Anomaly detection and grouping.
-- Numerical parameter optimisation.
+- Host-star mass
+- Planet mass
+- Lens distance
+- Source distance
+- Planetary separation
+- Advanced simulation settings
 
-The fitting process investigates the recovery of planetary mass ratio, projected separation and trajectory orientation.
+The application provides four main stages:
 
-## 5. Validation Against MulensModel
+1. Physical System Definition
+2. Microlensing Simulation
+3. Exoplanet Detection and Recovery
+4. Planet Parameter Recovery
 
-MulensModel is used as an independent reference implementation.
-
-The project includes comparisons involving:
-
-- Binary-lens image positions.
-- Magnification calculations.
-- Finite-source light curves using the VBBL method.
-- Recovered planetary parameters.
-- Point-source and finite-source magnification differences.
-
-The notebooks also evaluate absolute and relative parameter recovery errors for multiple simulated systems.
-
-### Representative Parameter Recovery
-
-One demonstrated binary-lens recovery experiment produced:
-
-| Parameter | Recovered Value |
-|---|---:|
-| Mass ratio (q) | 0.00095464239 |
-| Projected separation (s) | 1.000054 |
-| Trajectory orientation (α) | 20.0007° |
-| Reduced chi-squared | 0.9732 |
-
-These values correspond to a particular synthetic recovery experiment and should not be interpreted as universal accuracy guarantees.
-
----
-
-## 6. Interactive Application
-
-ExoLens includes a Streamlit-based interactive application.
-
-Users can define a planetary system through parameters including host-star mass, planet mass, lens and source distances, and projected planetary separation.
-
-The application presents four main stages:
-
-1. Physical system definition.
-2. Microlensing simulation.
-3. Exoplanet detection and recovery.
-4. Planet parameter recovery.
-
-Launch the application using:
+To launch the application:
 
 ```bash
 streamlit run app.py
 ```
 
----
+## 5. Parameter Recovery and Validation
 
-## 7. Repository Structure
+The parameter recovery implementation uses numerical optimisation with SciPy.
+
+The binary-lens parameters are estimated by fitting simulated microlensing behaviour.
+
+A representative parameter recovery experiment produced:
+
+| Parameter | Recovered Value |
+|---|---:|
+| Planet-host mass ratio (q) | 0.00095464239 |
+| Projected separation (s) | 1.000054 |
+| Trajectory orientation (α) | 20.0007° |
+| Reduced chi-squared | 0.9732 |
+
+These values represent one demonstrated recovery experiment, rather than a general accuracy guarantee.
+
+The independently implemented calculations are also compared against MulensModel to evaluate numerical consistency.
+
+## 6. Repository Structure
 
 ```text
 ExoLens/
-├── README.md
-├── LICENSE
-├── requirements.txt
+│
 ├── app.py
 ├── test.py
+├── requirements.txt
+├── README.md
+├── LICENSE
 │
 ├── src/
 │   ├── __init__.py
@@ -233,7 +195,7 @@ ExoLens/
     └── ExoplanetDetection.ipynb
 ```
 
-## 8. Installation and Usage
+## 7. Installation and Usage
 
 ### Requirements
 
@@ -246,46 +208,59 @@ ExoLens/
 - MulensModel
 - Jupyter
 
-### Installation
+### Setup
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/KookyGuard/ExoLens.git
 cd ExoLens
+```
 
+Create a virtual environment:
+
+```bash
 python -m venv .venv
 ```
 
-Activate the environment on Windows:
+Activate it on Windows:
 
 ```powershell
 .venv\Scripts\Activate.ps1
 ```
 
-Install the dependencies:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Run the interactive application:
+Launch ExoLens:
 
 ```bash
 streamlit run app.py
 ```
 
----
+## 8. Technologies Used
+
+- Python
+- NumPy
+- SciPy
+- Matplotlib
+- Pandas
+- Streamlit
+- MulensModel
+- Jupyter Notebook
 
 ## 9. References
 
-The project draws upon research in gravitational microlensing, binary-lens modelling and exoplanet detection.
+The project is informed by research on gravitational microlensing, binary-lens modelling and exoplanet detection.
 
-External numerical validation is performed using [MulensModel](https://github.com/rpoleski/MulensModel).
-
-Additional research references are documented in the project notebooks.
+Additional references and methodological comparisons are documented within the project notebooks.
 
 ## 10. License
 
-Distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
+This project is distributed under the GNU General Public License v3.0. See [LICENSE](LICENSE) for details.
 
 ---
 
